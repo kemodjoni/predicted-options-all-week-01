@@ -1,5 +1,12 @@
 name: paper-bot
 on:
+  # NYSE regular session 21:30-04:00 WIB (14:30-21:00 UTC),
+  # weekdays, every 30 minutes. live.py re-checks the session
+  # (incl. holidays/early close) and stops before the race ends
+  # 5 Jan 2027 04:30 WIB, so later scheduled runs place no orders.
+  schedule:
+    - cron: "30 14 * * 1-5"
+    - cron: "0,30 15-20 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
@@ -11,11 +18,14 @@ on:
         required: true
         default: nimble-harbor-64-5610
       target:
-        description: target fills for trade mode
-        required: true
-        default: '10'
+        description: max new fills this run (small target)
+        required: false
+        default: "2"
 permissions:
   contents: write
+concurrency:
+  group: paper-bot
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -23,17 +33,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
-      - name: Run paper bot (no real money)
+          python-version: "3.12"
+      - name: Run bot (scheduled runs trade only, target 2)
         env:
           PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY }}
-          MAKEFUN_ACCOUNT_ID: ${{ inputs.makefun_id }}
-        run: python3 live.py ${{ inputs.mode }} --target ${{ inputs.target }}
+          MAKEFUN_ACCOUNT_ID: ${{ inputs.makefun_id || 'nimble-harbor-64-5610' }}
+        run: python3 live.py ${{ inputs.mode || 'trade' }} --target ${{ inputs.target || '2' }}
       - name: Commit PREDICTED.json if changed
         if: inputs.mode == 'bind' || inputs.mode == 'all'
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PREDICTED.json
-          git diff --cached --quiet || git commit -m 'Bind agent via PREDICTED.json receipt'
+          git diff --cached --quiet || git commit -m "chore: update PREDICTED.json from bind"
           git push
