@@ -69,11 +69,11 @@ def find_price(obj, names):
 def instruments(underlying):
     d = api('GET', '/instruments?underlying=' + underlying + '&asset_class=option&limit=500')
     items = d.get('items', []) if isinstance(d, dict) else d
-    items = [i for i in items if str(i.get('expiration_date', '9999')) >= '2026-12-30']
-    items.sort(key=lambda i: (str(i.get('expiration_date')), float(i.get('strike') or 0)))
-    for i in items[:60]:
+    items = [i for i in items if str(i.get('expiration', '9999')) >= '2026-12-30']
+    items.sort(key=lambda i: (str(i.get('expiration')), float(i.get('strike') or 0)))
+    for i in items[:15]:
         try:
-            q = api('GET', '/instruments/' + str(i.get('symbol')))
+            time.sleep(2); q = api('GET', '/markets/' + str(i.get('symbol')))
         except Exception:
             continue
         i['bid'] = find_price(q, ['bid', 'bid_price', 'best_bid'])
@@ -89,7 +89,7 @@ def num(v):
         return None
 def candidates():
     scored = []
-    for und in ['BTC', 'ETH', 'SPY', 'QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']:
+    for und in ['BTC-USD', 'ETH-USD', 'BTC', 'ETH', 'SPY', 'QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']:
         try:
             pool = instruments(und)
         except Exception:
@@ -116,7 +116,7 @@ def do_trade(target):
         if sym in used:
             continue
         used.add(sym)
-        qty = '0.01' if und == 'BTC' else ('0.1' if und == 'ETH' else '1')
+        qty = '0.01' if und.startswith('BTC') else ('0.1' if und.startswith('ETH') else '1')
         n += 1
         order = {'symbol': sym, 'asset_class': 'option', 'side': 'buy', 'qty': qty, 'type': 'market', 'time_in_force': 'day', 'client_order_id': 'mf1.' + commit8 + '.' + str(n)}
         log('order_intent', order=order, bid=bid, ask=ask)
