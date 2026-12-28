@@ -97,12 +97,12 @@ def candidates():
         for i in pool:
             sym = i.get('symbol')
             bid, ask = num(i.get('bid')), num(i.get('ask'))
-            if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
+            if not sym or (ask is not None and (ask <= 0 or bid is Non
                 continue
-            mid = (bid + ask) / 2
-            if mid <= 0 or (ask - bid) > 0.25 * mid:
+            mid = (bid + ask) / 2 if ask else 1
+            if ask and (mid <= 0 or (ask - bid) > 0.25 * mid):
                 continue
-            scored.append(((ask - bid) / mid, und, sym, bid, ask))
+            scored.append((((ask - bid) / mid) if ask else abs(float(i.get('strike') or 0) - (90000 if und.startswith('BTC') else 3000)), und, sym, bid, ask))
     scored.sort(key=lambda x: x[0])
     log('candidates', count=len(scored), top=scored[:5])
     return scored
