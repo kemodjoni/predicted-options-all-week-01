@@ -67,7 +67,7 @@ def do_bind(makefun_id):
     log('predicted_json_written', keys=list(out.keys()))
 def instruments(underlying):
     d = api('GET', '/instruments?underlying=' + underlying + '&asset_class=option')
-    items = d.get('instruments', d.get('data', d if isinstance(d, list) else []))
+    items = d.get('items', d.get('data', d if isinstance(d, list) else []))
     log('instruments', underlying=underlying, count=len(items), sample=items[:2])
     return items
 def num(v):
@@ -85,7 +85,7 @@ def candidates():
     scored = []
     for und, i in pool:
         sym = i.get('symbol') or i.get('symbol') or i.get('id')
-        bid, ask = num(i.get('bid')), num(i.get('ask'))
+        bid, ask = num(i.get('bid') or i.get('bid_price') or i.get('best_bid')), num(i.get('ask') or i.get('ask_pri
         if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
             continue
         mid = (bid + ask) / 2
