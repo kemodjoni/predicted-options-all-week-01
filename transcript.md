@@ -20,3 +20,6 @@ Marco agreed to work the predicted options bounty: create a predicted.gg account
 
 ## Strategy
 Liquid tight-spread US-stock/crypto options, 1 contract per underlying, max 12 positions, exits +60% / -50% / under 2 days to expiry, poll every 15 minutes.
+
+## Update 2026-12-28 13:11 WIB
+Marco pasted the rotated API key himself into the GitHub Actions secret PREDICTED_API_KEY (never shown in this repo). Workflow paper-bot then: uploaded the agent avatar via API, bound the repo by receipt (PREDICTED.json committed by the workflow), and placed tagged Deribit ETH options paper orders (client_order_id mf1.<commit8>.<n>). Agent profile showed 9 fills, equity about $99,997. Remaining before submission: at least one more tagged fill, race-week running, final summary, wallet sign and submit by Marco only.
