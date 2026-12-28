@@ -1,0 +1,39 @@
+name: paper-bot
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: avatar, bind, trade, or all
+        required: true
+        default: bind
+      makefun_id:
+        description: make.fun account id
+        required: true
+        default: nimble-harbor-64-5610
+      target:
+        description: target fills for trade mode
+        required: true
+        default: '10'
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run paper bot (no real money)
+        env:
+          PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY }}
+          MAKEFUN_ACCOUNT_ID: ${{ inputs.makefun_id }}
+        run: python3 live.py ${{ inputs.mode }} --target ${{ inputs.target }}
+      - name: Commit PREDICTED.json if changed
+        if: inputs.mode == 'bind' || inputs.mode == 'all'
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add PREDICTED.json
+          git diff --cached --quiet || git commit -m 'Bind agent via PREDICTED.json receipt'
+          git push
