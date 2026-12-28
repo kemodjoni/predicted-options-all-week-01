@@ -66,9 +66,9 @@ def do_bind(makefun_id):
         json.dump(out, f, indent=2)
     log('predicted_json_written', keys=list(out.keys()))
 def instruments(underlying):
-    d = api('GET', '/instruments?underlying=' + underlying + '&asset_class=option')
+    d = api('GET', '/instruments?underlying=' + underlying + '&asset_class=option&limit=500')
     items = d.get('items', d.get('data', d if isinstance(d, list) else []))
-    log('instruments', underlying=underlying, count=len(items), sample=items[:2])
+    items=[i for i in items if str(i.get('expiration_date','9999'))>='2026-12-30']     items.sort(key=lambda i:(str(i.get('expiration_date')),float(i.get('strike') or 0)))     log('quote_sample', underlying=underlying, quote=api('GET','/instruments/'+str(items[0].get('symbol'))) if items else None)     log('instruments', underlying=underlying, count=len(items), sample=items[:2])items[:2])
     return items
 def num(v):
     try:
@@ -77,7 +77,7 @@ def num(v):
         return None
 def candidates():
     pool = []
-    for und in ['BTC_USDC', 'ETH_USDC', 'SPY', 'QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']:
+    for und in ['BTC', 'ETH', 'SPY', 'QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']:
         try:
             pool += [(und, i) for i in instruments(und)]
         except Exception:
