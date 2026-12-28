@@ -58,7 +58,7 @@ def do_bind(makefun_id):
     digest = hashlib.sha256(('makefun predicted bind v1\n' + SLUG + '\n' + makefun_id + '\n' + agent_id).encode()).digest()
     nonce = 'mf1:' + base64.b32encode(digest).decode().lower().rstrip('=')[:40]
     log('bind_nonce', nonce=nonce, agent_id=agent_id, makefun_account_id=makefun_id)
-    order = {'instrument_id': 'BTC-USD', 'asset_class': 'crypto', 'side': 'buy', 'qty': '0.0001', 'order_type': 'limit', 'limit_price': '1', 'time_in_force': 'gtc', 'client_order_id': nonce}
+    order = {'symbol': 'BTC-USD', 'asset_class': 'crypto', 'side': 'buy', 'qty': '0.0001', 'type': 'limit', 'limit_price': '1', 'time_in_force': 'gtc', 'client_order_id': nonce}
     resp = api('POST', '/orders', order)
     log('bind_order_response', response=resp)
     out = {'handle': HANDLE, 'order': resp.get('order', resp), 'receipt': resp.get('receipt', {})}
@@ -84,7 +84,7 @@ def candidates():
             pass
     scored = []
     for und, i in pool:
-        sym = i.get('symbol') or i.get('instrument_id') or i.get('id')
+        sym = i.get('symbol') or i.get('symbol') or i.get('id')
         bid, ask = num(i.get('bid')), num(i.get('ask'))
         if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
             continue
@@ -106,7 +106,7 @@ def do_trade(target):
         used.add(sym)
         qty = '0.01' if und.startswith('BTC') else ('0.1' if und.startswith('ETH') else '1')
         n += 1
-        order = {'instrument_id': sym, 'asset_class': 'option', 'side': 'buy', 'qty': qty, 'order_type': 'market', 'time_in_force': 'day', 'client_order_id': 'mf1.' + commit8 + '.' + str(n)}
+        order = {'symbol': sym, 'asset_class': 'option', 'side': 'buy', 'qty': qty, 'type': 'market', 'time_in_force': 'day', 'client_order_id': 'mf1.' + commit8 + '.' + str(n)}
         log('order_intent', order=order, bid=bid, ask=ask, spread_pct=round(spread * 100, 3))
         try:
             resp = api('POST', '/orders', order)
