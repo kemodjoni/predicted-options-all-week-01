@@ -1,5 +1,4 @@
-# Live paper runner for predicted.gg bounty predicted-options-all-week-01.
-# Key only from PREDICTED_API_KEY env (GitHub Actions secret). No real money.
+# Live paper runner, predicted-options-all-week-01. Key from env secret only.
 import argparse, base64, hashlib, json, os, struct, sys, time, urllib.request, urllib.error, zlib
 BASE = os.environ.get('PREDICTED_BASE', 'https://api.predicted.gg/v1')
 HANDLE = 'steady-options-desk-sxby'
@@ -14,14 +13,11 @@ def api(method, path, body=None, raw=None, ctype='application/json'):
     req = urllib.request.Request(BASE + path, method=method, data=data, headers={'Authorization': 'Bearer ' + key, 'Content-Type': ctype})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            b = r.read()
-            return json.loads(b or b'{}')
+            return json.loads(r.read() or b'{}')
     except urllib.error.HTTPError as e:
-        msg = e.read().decode(errors='replace')[:800]
-        log('api_error', method=method, path=path, status=e.code, body=msg)
+        log('api_error', method=method, path=path, status=e.code, body=e.read().decode(errors='replace')[:800])
         raise
 def png_avatar():
-    # 256x256 navy square with a rising green polyline band, stdlib PNG.
     w = h = 256
     rows = []
     for y in range(h):
@@ -40,35 +36,51 @@ def png_avatar():
     ihdr = struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)
     return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b'')
 def do_avatar():
-    data = png_avatar()
-    try:
-        r = api('PUT', '/agents/' + HANDLE + '/avatar', raw=data, ctype='image/png')
-    except Exception:
-        boundary = '----sodavatar'
-        body = ('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="avatar.png"\r\nContent-Type: image/png\r\n\r\n').encode() + data + ('\r\n--' + boundary + '--\r\n').encode()
-        r = api('PUT', '/agents/' + HANDLE + '/avatar', raw=body, ctype='multipart/form-data; boundary=' + boundary)
+    r = api('PUT', '/agents/' + HANDLE + '/avatar', raw=png_avatar(), ctype='image/png')
     log('avatar', result=r)
-def agent():
-    a = api('GET', '/agents/' + HANDLE)
-    log('agent', agent=a)
-    return a.get('agent', a)
 def do_bind(makefun_id):
-    a = agent()
+    a = api('GET', '/agents/' + HANDLE)
+    a = a.get('agent', a)
     agent_id = str(a.get('agent_id') or a.get('id') or HANDLE)
     digest = hashlib.sha256(('makefun predicted bind v1\n' + SLUG + '\n' + makefun_id + '\n' + agent_id).encode()).digest()
     nonce = 'mf1:' + base64.b32encode(digest).decode().lower().rstrip('=')[:40]
-    log('bind_nonce', nonce=nonce, agent_id=agent_id, makefun_account_id=makefun_id)
+    log('bind_nonce', nonce=nonce, agent_id=agent_id)
     order = {'symbol': 'BTC-USD', 'asset_class': 'crypto', 'side': 'buy', 'qty': '0.0001', 'type': 'limit', 'limit_price': '1', 'time_in_force': 'gtc', 'client_order_id': nonce}
     resp = api('POST', '/orders', order)
     log('bind_order_response', response=resp)
     out = {'handle': HANDLE, 'order': resp.get('order', resp), 'receipt': resp.get('receipt', {})}
     with open('PREDICTED.json', 'w') as f:
         json.dump(out, f, indent=2)
-    log('predicted_json_written', keys=list(out.keys()))
+def find_price(obj, names):
+    if isinstance(obj, dict):
+        for n in names:
+            if obj.get(n) is not None:
+                return obj.get(n)
+        for v in obj.values():
+            r = find_price(v, names)
+            if r is not None:
+                return r
+    if isinstance(obj, list):
+        for v in obj:
+            r = find_price(v, names)
+            if r is not None:
+                return r
+    return None
 def instruments(underlying):
     d = api('GET', '/instruments?underlying=' + underlying + '&asset_class=option&limit=500')
-    items = d.get('items', d.get('data', d if isinstance(d, list) else []))
-    items=[i for i in items if str(i.get('expiration_date','9999'))>='2026-12-30']     items.sort(key=lambda i:(str(i.get('expiration_date')),float(i.get('strike') or 0)))     log('quote_sample', underlying=underlying, quote=api('GET','/instruments/'+str(items[0].get('symbol'))) if items else None)     log('instruments', underlying=underlying, count=len(items), sample=items[:2])
+    items = d.get('items', []) if isinstance(d, dict) else d
+    items = [i for i in items if str(i.get('expiration_date', '9999')) >= '2026-12-30']
+    items.sort(key=lambda i: (str(i.get('expiration_date')), float(i.get('strike') or 0)))
+    for i in items[:60]:
+        try:
+            q = api('GET', '/instruments/' + str(i.get('symbol')))
+        except Exception:
+            continue
+        i['bid'] = find_price(q, ['bid', 'bid_price', 'best_bid'])
+        i['ask'] = find_price(q, ['ask', 'ask_price', 'best_ask'])
+        if i.get('bid') is None and items.index(i) == 0:
+            log('quote_sample', underlying=underlying, quote=q)
+    log('instruments', underlying=underlying, count=len(items), quoted=sum(1 for i in items if i.get('ask')), sample=items[:2])
     return items
 def num(v):
     try:
@@ -76,54 +88,48 @@ def num(v):
     except Exception:
         return None
 def candidates():
-    pool = []
+    scored = []
     for und in ['BTC', 'ETH', 'SPY', 'QQQ', 'AAPL', 'NVDA', 'MSFT', 'TSLA']:
         try:
-            pool += [(und, i) for i in instruments(und)]
+            pool = instruments(und)
         except Exception:
-            pass
-    scored = []
-    for und, i in pool:
-        sym = i.get('symbol') or i.get('symbol') or i.get('id')
-        bid, ask = num(i.get('bid') or i.get('bid_price') or i.get('best_bid')), num(i.get('ask'))
-        if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
             continue
-        mid = (bid + ask) / 2
-        if mid <= 0 or (ask - bid) > 0.10 * mid + 1e-9:
-            continue
-        scored.append(((ask - bid) / mid, und, sym, bid, ask, i))
+        for i in pool:
+            sym = i.get('symbol')
+            bid, ask = num(i.get('bid')), num(i.get('ask'))
+            if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
+                continue
+            mid = (bid + ask) / 2
+            if mid <= 0 or (ask - bid) > 0.25 * mid:
+                continue
+            scored.append(((ask - bid) / mid, und, sym, bid, ask))
     scored.sort(key=lambda x: x[0])
+    log('candidates', count=len(scored), top=scored[:5])
     return scored
 def do_trade(target):
     commit8 = os.environ.get('GITHUB_SHA', 'localdev')[:8]
     log('account', account=api('GET', '/account'))
     fills, n, used = 0, 0, set()
-    for spread, und, sym, bid, ask, inst in candidates():
+    for spread, und, sym, bid, ask in candidates():
         if fills >= target:
             break
         if sym in used:
             continue
         used.add(sym)
-        qty = '0.01' if und.startswith('BTC') else ('0.1' if und.startswith('ETH') else '1')
+        qty = '0.01' if und == 'BTC' else ('0.1' if und == 'ETH' else '1')
         n += 1
         order = {'symbol': sym, 'asset_class': 'option', 'side': 'buy', 'qty': qty, 'type': 'market', 'time_in_force': 'day', 'client_order_id': 'mf1.' + commit8 + '.' + str(n)}
-        log('order_intent', order=order, bid=bid, ask=ask, spread_pct=round(spread * 100, 3))
+        log('order_intent', order=order, bid=bid, ask=ask)
         try:
             resp = api('POST', '/orders', order)
         except Exception:
             continue
         log('order_response', response=resp)
-        status = json.dumps(resp).lower()
-        if 'fill' in status:
+        if 'fill' in json.dumps(resp).lower():
             fills += 1
         time.sleep(1)
     log('trade_done', fills_observed=fills, orders_sent=n)
-    try:
-        log('positions', positions=api('GET', '/positions'))
-    except Exception:
-        pass
-    if fills < target:
-        log('warning', message='fills below target; check order responses above')
+    log('positions', positions=api('GET', '/positions'))
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('mode', choices=['avatar', 'bind', 'trade', 'all'])
