@@ -85,7 +85,7 @@ def candidates():
     scored = []
     for und, i in pool:
         sym = i.get('symbol') or i.get('symbol') or i.get('id')
-        bid, ask = num(i.get('bid') or i.get('bid_price') or i.get('best_bid')), num(i.get('ask') or i.get('ask_pri
+        bid, ask = num(i.get('bid') or i.get('bid_price') or i.get('best_bid')), num(i.get('ask'))
         if not sym or bid is None or ask is None or ask <= 0 or bid < 0:
             continue
         mid = (bid + ask) / 2
