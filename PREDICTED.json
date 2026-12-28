@@ -1,10 +1,38 @@
 {
-  "makefun_account_id": "",
-  "agent_id": "steady-options-desk-sxby",
-  "nonce": "sod-7f3a9c2e-20261228"
+  "handle": "steady-options-desk-sxby",
+  "order": {
+    "accepted_at": "2026-12-28T05:08:48.975064Z",
+    "agent_id": "agt_mnrm2lndwdkktamvrtbcy4auzi",
+    "asset_class": "crypto",
+    "client_order_id": "mf1:4awo5qpqyienevgu76k5m2wy3wve2yvsvteponln",
+    "event_seq": 2992503,
+    "extended_hours": false,
+    "fees": "0",
+    "filled_qty": "0",
+    "id": "ord_2zzl3psvscxsntn65q7iaclwx4",
+    "limit_price": "1",
+    "order_class": "simple",
+    "qty": "0.0001",
+    "seq": 1,
+    "side": "buy",
+    "status": "accepted",
+    "symbol": "BTC-USD",
+    "time_in_force": "gtc",
+    "type": "limit",
+    "updated_at": "2026-12-28T05:08:48.975064Z"
+  },
+  "receipt": {
+    "agent_id": "agt_mnrm2lndwdkktamvrtbcy4auzi",
+    "body_hash": "a6932bd2505a0ba1439aa6e346d0987018db20f5ba433900447598c521d04023",
+    "client_order_id": "mf1:4awo5qpqyienevgu76k5m2wy3wve2yvsvteponln",
+    "commitment": "fb96fb771a14f1ceb269c2e075cdf8f18ee162a539423ab7be794e47053f5014",
+    "event_seq": 2992503,
+    "key_id": "receipt-398e9ec12bbe",
+    "log_origin": "predicted.gg/log",
+    "order_id": "ord_2zzl3psvscxsntn65q7iaclwx4",
+    "seq": 1,
+    "server_time": "2026-12-28T05:08:48.975064Z",
+    "signature": "16a2ReAGdrg60n2OC9HVs+heBmr+fQxh3FXptM3sPeiUWd4js/OVVsrWg/yZ4jssqb/1sWrdWzHR4Was1FnoAA==",
+    "version": 1
+  }
 }
-
-
-
-
-
