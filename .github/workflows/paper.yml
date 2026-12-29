@@ -1,12 +1,13 @@
 name: paper-bot
 on:
   # NYSE regular session 21:30-04:00 WIB (14:30-21:00 UTC),
-  # weekdays, every 30 minutes. live.py re-checks the session
-  # (incl. holidays/early close) and stops before the race ends
+  # weekdays, every 30 minutes at :02/:32, plus closing sweep 04:02 WIB.
+  # live.py re-checks the session (incl. holidays/early close) and stops before the race ends
   # 5 Jan 2027 04:30 WIB, so later scheduled runs place no orders.
   schedule:
-    - cron: "30 14 * * 1-5"
-    - cron: "0,30 15-20 * * 1-5"
+    - cron: "32 14 * * 1-5"
+    - cron: "2,32 15-20 * * 1-5"
+    - cron: "2 21 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
