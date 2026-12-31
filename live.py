@@ -24,7 +24,7 @@ SESSION_END_UTC = dtime(21, 0)
 # Race ends 5 Jan 2027 04:30 WIB = 4 Jan 2027 21:30 UTC.
 RACE_END_UTC = datetime(2027, 1, 4, 21, 30, tzinfo=timezone.utc)
 NYSE_HOLIDAYS = {date(2027, 1, 1)}             # New Year's Day
-NYSE_EARLY_CLOSE_UTC = {date(2026, 12, 31): dtime(18, 0)}  # 13:00 ET
+# 31 Dec 2026 is a full NYSE session (no early close): 14:30-21:00 UTC.
 # SPY/QQQ first while the US session is open; crypto options trade
 # around the clock, so they lead manual runs outside the session.
 EQUITY_UNDERLYINGS = ["SPY", "QQQ", "AAPL", "NVDA", "TSLA", "MSFT",
@@ -41,8 +41,8 @@ def session_open(now=None):
     now = now or datetime.now(timezone.utc)
     if now.weekday() >= 5 or now.date() in NYSE_HOLIDAYS:
         return False
-    end = NYSE_EARLY_CLOSE_UTC.get(now.date(), SESSION_END_UTC)
-    return SESSION_START_UTC <= now.time() < end
+
+    return SESSION_START_UTC <= now.time() < SESSION_END_UTC
 
 
 def req(method, path, body=None):
