@@ -1,9 +1,12 @@
 name: paper-bot
 on:
   schedule:
-    - cron: "32 14 * * 1-5"
-    - cron: "32 17 * * 1-5"
-    - cron: "32 20 * * 1-5"
+    # NYSE 14:30-21:00 UTC = 21:30-04:00 WIB (Mon-Fri ET). Trigger every
+    # 30 min starting 18 min before the open: GitHub schedule delays then
+    # still land inside the session, and a dropped/delayed trigger is
+    # covered by the next one. Runs that start outside the session stop
+    # immediately (see loop guard below) instead of holding the runner.
+    - cron: "12,42 14-20 * * 1-5"
   workflow_dispatch:
     inputs:
       mode: {description: avatar bind trade or all, required: true, default: bind}
@@ -25,7 +28,24 @@ jobs:
           MAKEFUN_ACCOUNT_ID: ${{ inputs.makefun_id || 'nimble-harbor-64-5610' }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            for i in 1 2 3 4 5 6; do python3 live.py trade --target 2 || true; if [ "$i" -lt 6 ]; then sleep 1800; fi; done
+            for i in 1 2 3 4 5 6; do
+              if ! python3 -c "import live, sys; sys.exit(0 if live.session_open() else 1)"; then
+                echo "outside NYSE session; stopping loop"
+                break
+              fi
+              python3 live.py trade --target 2 || true
+              if [ "$i" -lt 6 ]; then
+                # Sleep in 60s chunks so the loop stops within a minute
+                # of the close instead of sleeping 30 min past it.
+                for s in $(seq 1 30); do
+                  sleep 60
+                  if ! python3 -c "import live, sys; sys.exit(0 if live.session_open() else 1)"; then
+                    echo "outside NYSE session; stopping loop"
+                    break 2
+                  fi
+                done
+              fi
+            done
           else python3 live.py ${{ inputs.mode || 'trade' }} --target ${{ inputs.target || '2' }}; fi
       - name: Commit PREDICTED.json if changed
         if: inputs.mode == 'bind' || inputs.mode == 'all'
